@@ -1,0 +1,34 @@
+services:
+  - type: web
+    name: twiggy-genie-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: twiggy-genie-db
+          property: connectionString
+      - key: SECRET_KEY
+        generateValue: true
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GROQ_MODEL
+        value: llama-3.3-70b-versatile
+      - key: CORS_ORIGINS
+        sync: false
+      - key: PUBLIC_BASE_URL
+        sync: false
+      - key: EVAL_TOKEN_ENABLED
+        value: "true"
+      - key: ORDER_STAGE_SECONDS
+        value: "20"
+
+databases:
+  - name: twiggy-genie-db
+    plan: free
+    databaseName: twiggy_genie
+    user: twiggy

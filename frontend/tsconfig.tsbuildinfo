@@ -1,0 +1,1 @@
+{"root":["./src/App.tsx","./src/api.ts","./src/main.tsx","./src/types.ts","./src/vite-env.d.ts","./src/components/AuthScreen.tsx","./src/components/CartPanel.tsx","./src/components/ChatPane.tsx","./src/components/OrdersPanel.tsx","./src/components/ProfileModal.tsx","./src/components/RestaurantBrowser.tsx","./src/components/ToolTraceCard.tsx"],"version":"5.7.3"}

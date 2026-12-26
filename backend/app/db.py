@@ -1,7 +1,8 @@
 """SQLAlchemy 2.0 database engine and session management (SQLite & PostgreSQL)."""
 
 from collections.abc import Generator
-from sqlalchemy import create_engine, event
+
+from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from app.config import get_settings
@@ -30,7 +31,9 @@ def _make_engine(database_url: str):
 
 _settings = get_settings()
 engine = _make_engine(_settings.normalized_database_url)
-SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
+SessionLocal = sessionmaker(
+    bind=engine, autoflush=False, autocommit=False, expire_on_commit=False
+)
 
 
 def configure_database(database_url: str) -> None:
@@ -38,13 +41,28 @@ def configure_database(database_url: str) -> None:
     global engine, SessionLocal
     engine.dispose()
     engine = _make_engine(database_url)
-    SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
+    SessionLocal = sessionmaker(
+        bind=engine, autoflush=False, autocommit=False, expire_on_commit=False
+    )
 
 
 def init_db() -> None:
-    # Ensure all ORM models are registered on Base.metadata
+    # Ensure all ORM models are registered on Base.metadata.
     from app import models  # noqa: F401
+
     Base.metadata.create_all(bind=engine)
+
+    # Add the column to existing databases without deleting any records.
+    # NULL means verification is unknown, not that allergens are absent.
+    with engine.begin() as connection:
+        columns = {
+            column["name"]
+            for column in inspect(connection).get_columns("dishes")
+        }
+        if "allergen_verification" not in columns:
+            connection.execute(
+                text("ALTER TABLE dishes ADD COLUMN allergen_verification JSON")
+            )
 
 
 def get_db() -> Generator[Session, None, None]:

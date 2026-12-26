@@ -280,20 +280,34 @@ def check_allergen_safety(
     dish_name: str,
     dish_veg_type: str | None,
 ) -> tuple[bool, list[str], str | None]:
-    """Reject if ANY user allergen matches dish allergens (including conservative name/type inference) or metadata is missing."""
+    """Reject known allergens and fail closed when absence is unverified."""
     required_avoid = set(normalize_allergens(user_allergens))
     if not required_avoid:
         return True, [], None
 
-    effective_dish_allergens, metadata_known = get_dish_effective_allergens(dish_allergens, dish_name, dish_veg_type)
-    if not metadata_known:
-        return False, [], "Allergen information is missing for this dish; rejected conservatively for your safety."
+    effective_dish_allergens, _ = get_dish_effective_allergens(
+        dish_allergens, dish_name, dish_veg_type
+    )
 
-    # Special case: "nut" / "tree_nut" check is exact canonical; also treat peanut & tree_nut independently
     matches = sorted(required_avoid.intersection(effective_dish_allergens))
     if matches:
-        return False, matches, f"Dish contains declared allergen(s): {', '.join(matches)}."
-    return True, [], None
+        return (
+            False,
+            matches,
+            f"Dish may contain allergen(s): {', '.join(matches)}.",
+        )
+
+    # A list of declared allergens is not proof that all other
+    # allergens are absent. The current schema has no explicit
+    # verification of absence or cross-contact information.
+    return (
+        False,
+        [],
+        "Allergen safety is unverified for: "
+        + ", ".join(sorted(required_avoid))
+        + ". Do not label this dish allergen-free or approve it "
+        "for this allergy profile without verified information.",
+    )
 
 
 def haversine_km(lat1: float, lng1: float, lat2: float, lng2: float) -> float:

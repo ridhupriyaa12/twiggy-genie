@@ -1,16 +1,62 @@
-"""Idempotent database seeder reading the official Twiggy Genie dataset JSON files."""
+"""Idempotent seeder for the official dataset and simulated demo verification."""
 
 import json
 from pathlib import Path
+
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.db import SessionLocal, init_db
+from app.guardrails import get_dish_effective_allergens
 from app.models import Dish, Restaurant
 
 
-def seed_database(db: Session, dataset_dir: str | Path | None = None) -> dict:
-    """Seed 120 restaurants and 3,000 dishes preserving exact official IDs (R001, D0001, etc.)."""
+def seed_demo_allergen_records(db: Session) -> int:
+    """Create demo-only peanut verification fixtures, never real safety claims."""
+    candidates = (
+        db.query(Dish)
+        .join(Restaurant, Dish.restaurant_id == Restaurant.id)
+        .filter(
+            Restaurant.city == "Bengaluru",
+            Dish.veg_type == "veg",
+        )
+        .order_by(Dish.id)
+        .all()
+    )
+
+    selected = []
+    for dish in candidates:
+        effective, metadata_known = get_dish_effective_allergens(
+            dish.allergens, dish.name, dish.veg_type
+        )
+        if not metadata_known or "peanut" in effective:
+            continue
+        selected.append(dish)
+        if len(selected) >= 20:
+            break
+
+    updated = 0
+    for dish in selected:
+        # Preserve any existing verification record.
+        if dish.allergen_verification is not None:
+            continue
+
+        # This is a fictional verification scenario for the demo dataset.
+        # It is not inferred real-world evidence of allergen absence.
+        dish.allergen_verification = {
+            "source": "simulated_demo",
+            "verified_absent_allergens": ["peanut"],
+            "cross_contact_checked_allergens": ["peanut"],
+        }
+        updated += 1
+
+    return updated
+
+
+def seed_database(
+    db: Session, dataset_dir: str | Path | None = None
+) -> dict:
+    """Seed the official dataset without replacing existing records."""
     settings = get_settings()
     base = Path(dataset_dir or settings.dataset_dir)
     rest_file = base / "restaurants.json"
@@ -71,12 +117,15 @@ def seed_database(db: Session, dataset_dir: str | Path | None = None) -> dict:
         )
         added_dish += 1
 
-    if added_rest or added_dish:
-        db.commit()
+    # Flush explicitly because SessionLocal uses autoflush=False.
+    db.flush()
+    demo_records_added = seed_demo_allergen_records(db)
+    db.commit()
 
     return {
         "restaurants_added": added_rest,
         "dishes_added": added_dish,
+        "demo_verification_records_added": demo_records_added,
         "restaurants_total": db.query(Restaurant).count(),
         "dishes_total": db.query(Dish).count(),
     }

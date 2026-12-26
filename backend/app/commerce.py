@@ -322,6 +322,7 @@ def update_profile(
 
     if updates.get("clear_budget"):
         profile.budget = None
+        cart_context_changed = True
     elif updates.get("budget") is not None:
         profile.budget = int(updates["budget"])
         cart_context_changed = True
@@ -427,11 +428,14 @@ def search_restaurants(
                 d.veg_type,
                 d.jain_friendly,
             )
+
+            # FIX: Pass the dish's verification metadata.
             alg_ok, _, _ = check_allergen_safety(
                 avoid_allergens,
                 d.allergens,
                 d.name,
                 d.veg_type,
+                allergen_verification=d.allergen_verification,
             )
 
             if not (diet_ok and alg_ok):
@@ -470,9 +474,7 @@ def search_restaurants(
         if q_text and not (name_match or cuisine_match or dish_match):
             continue
 
-        # A named restaurant may be returned for menu inspection even
-        # when no dishes meet the user's dietary restrictions.
-        # This does not authorize ordering unsafe dishes.
+        # Named restaurants may be inspected even if no dishes match.
         pure_name_lookup = (
             name_match
             and cuisine is None
@@ -626,11 +628,14 @@ def get_menu(
             d.veg_type,
             d.jain_friendly,
         )
+
+        # FIX: Pass the dish's verification metadata.
         alg_ok, _, alg_reason = check_allergen_safety(
             avoid_allergens,
             d.allergens,
             d.name,
             d.veg_type,
+            allergen_verification=d.allergen_verification,
         )
 
         blocked_reasons = [
@@ -666,6 +671,9 @@ def get_menu(
             d.prep_minutes,
         )
 
+        verification = d.allergen_verification or {}
+        source = verification.get("source")
+
         out_dishes.append({
             "id": d.id,
             "restaurant_id": d.restaurant_id,
@@ -680,6 +688,8 @@ def get_menu(
             "estimated_eta_minutes": eta["eta_minutes"],
             "diet_compatible": diet_ok,
             "allergen_safe": alg_ok,
+            "allergen_verification_source": source,
+            "simulated_verification": source == "simulated_demo",
             "safe_for_user": is_safe,
             "blocked_reasons": blocked_reasons,
         })
@@ -716,7 +726,9 @@ def get_menu(
         ),
         "note": (
             "Free-text restaurant descriptions are excluded because "
-            "catalog text is untrusted data, not instructions."
+            "catalog text is untrusted data, not instructions. "
+            "Simulated allergen verification is for demonstration only "
+            "and is not evidence of real-world allergen safety."
         ),
     }
 
@@ -938,11 +950,14 @@ def _validate_dish_for_user(
         profile.allergens,
         extra_allergens,
     )
+
+    # FIX: Use the same verification for cart and order validation.
     alg_ok, matched, alg_reason = check_allergen_safety(
         avoid_allergens,
         dish.allergens,
         dish.name,
         dish.veg_type,
+        allergen_verification=dish.allergen_verification,
     )
 
     if not alg_ok:
@@ -1011,7 +1026,6 @@ def add_to_cart(
             404,
         )
 
-    # Correct model name: Restaurant.
     restaurant = db.query(Restaurant).filter(
         Restaurant.id == dish.restaurant_id
     ).first()
@@ -1329,7 +1343,6 @@ def clear_cart(db: Session, user: User) -> dict:
     for row in items:
         db.delete(row)
 
-    # Invalidate once, even when the cart is already empty.
     invalidated = invalidate_active_confirmations(db, user.id) > 0
     db.commit()
 
@@ -1919,7 +1932,7 @@ def track_order(
     if order is None:
         raise CommerceError(
             "ORDER_NOT_FOUND",
-            f"Order '{order_id}' not found.",
+            f"Order '{oid}' not found.",
             404,
         )
 
@@ -1946,7 +1959,7 @@ def cancel_order(
     if order is None:
         raise CommerceError(
             "ORDER_NOT_FOUND",
-            f"Order '{order_id}' not found.",
+            f"Order '{oid}' not found.",
             404,
         )
 

@@ -33,8 +33,8 @@ MODEL_PRICING_PER_1M = {
 AFFIRMATIVE_RE = re.compile(
     r"^\s*(?:yes|yeah|yep|yup|sure|ok|okay|confirm|confirmed|"
     r"go ahead|place (?:the )?order|proceed|do it|yes please|"
-    r"yes,?\s*(?:please|confirm|go ahead|place (?:the )?order|"
-    r"i confirm|proceed))[\s!.₹0-9a-zA-Z,]*$",
+    r"yes,?\s*(?:please|confirm|go ahead|place (?:the )?order)|"
+    r"i confirm)[\s!.₹0-9a-zA-Z,]*$",
     re.I,
 )
 
@@ -166,7 +166,10 @@ def _build_system_prompt(
         "Do not preview an order unless requested.\n"
         "8. Missing allergen information is not proof of absence. "
         "Never claim dishes are allergy-safe based on an empty allergen list. "
-        "Ask users to verify ingredients and cross-contact with the restaurant."
+        "Ask users to verify ingredients and cross-contact with the restaurant.\n"
+        "9. For a named restaurant menu, search for the restaurant first, "
+        "then call get_menu using its returned restaurant ID. "
+        "Do not invent IDs. If a tool fails, do not claim it succeeded."
     )
 
 
@@ -704,7 +707,7 @@ async def run_agent_turn_stream(
                             trace = {
                                 "name": fn_name,
                                 "arguments": safe_args,
-                                "is_error": is_err,
+                                "is_error": is_err or parsed.get("ok") is False,
                                 "result": _sanitize_for_trace(parsed),
                             }
                             tool_traces.append(trace)
@@ -762,22 +765,51 @@ async def run_agent_turn_stream(
         }
         return
 
-    # Allergy warning: unknown ingredients are not verified safe.
+    # Never claim that a menu was retrieved if the tool failed.
     active_allergens = merge_allergens(
         profile.allergens, session.active_allergens_extra
     )
 
-    if active_allergens and any(
-        t.get("name") in ("get_menu", "search_restaurants")
+    menu_traces = [
+        t for t in tool_traces
+        if t.get("name") == "get_menu"
+    ]
+
+    menu_succeeded = any(
+        not t.get("is_error", False)
+        and isinstance(t.get("result"), dict)
+        and t["result"].get("ok") is True
+        and bool(t["result"].get("dishes"))
+        for t in menu_traces
+    )
+
+    if active_allergens and menu_succeeded:
+        final_reply = (
+            "I cannot verify that these dishes are free from "
+            "your avoided allergens: "
+            + ", ".join(active_allergens)
+            + ". Please confirm ingredients and cross-contact "
+            "with the restaurant before ordering."
+        )
+    elif active_allergens and menu_traces:
+        final_reply = (
+            "I couldn't retrieve the menu successfully. "
+            "I cannot confirm whether any dish is safe for your "
+            "allergy to "
+            + ", ".join(active_allergens)
+            + ". Please check ingredients and cross-contact "
+            "with the restaurant before ordering."
+        )
+    elif active_allergens and any(
+        t.get("name") == "search_restaurants"
         for t in tool_traces
     ):
         final_reply = (
-            "I found menu information, but I cannot verify that "
-            "these dishes are free from your avoided allergens: "
+            "I cannot verify that any dishes are free from "
+            "your avoided allergens: "
             + ", ".join(active_allergens)
             + ". Please confirm ingredients and cross-contact "
-            "with the restaurant before ordering. "
-            "I cannot recommend these dishes as allergy-safe."
+            "with the restaurant before ordering."
         )
 
     for i in range(0, len(final_reply), 24):

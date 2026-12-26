@@ -17,7 +17,7 @@ export const ToolTraceCard: React.FC<{ trace: ToolTrace }> = ({ trace }) => {
             <CheckCircle2 size={14} color="var(--veg)" />
           )}
           <Wrench size={12} color="var(--ink-faint)" />
-          <span className="mono">{trace.name}</span>
+          <span className="mono">{trace.name.replace(/_/g, ' ')}</span>
           {trace.blocked_by_gate && <span className="tag tag-nonveg">gate blocked</span>}
           {!trace.blocked_by_gate && trace.is_error && <span className="tag tag-egg">rejected</span>}
           {trace.pending && <span className="tag tag-neutral">calling /mcp...</span>}
@@ -30,3 +30,4 @@ export const ToolTraceCard: React.FC<{ trace: ToolTrace }> = ({ trace }) => {
     </div>
   );
 };
+

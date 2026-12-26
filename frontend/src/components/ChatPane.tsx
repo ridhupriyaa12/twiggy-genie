@@ -227,7 +227,7 @@ export const ChatPane: React.FC<Props> = ({
               {m.cards.length > 0 && m.cards.map((c, i) => renderCard(c, i))}
               {(m.content || (m.role === 'assistant' && streaming)) && (
                 <div className="msg-bubble">
-                  {m.content || 'Thinking...'}
+                  {(m.content || 'Thinking...').replace(/\\([*~])/g, '$1').replace(/\*\*/g, '')}
                 </div>
               )}
             </div>

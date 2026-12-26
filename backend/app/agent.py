@@ -19,6 +19,7 @@ Includes deterministic, code-enforced safety gates:
 from __future__ import annotations
 
 import json
+import logging
 import re
 import time
 from typing import Any, AsyncIterator
@@ -556,9 +557,14 @@ async def run_agent_turn_stream(
                         else:
                             final_reply = "I checked the available options for you. Please let me know how you'd like to proceed!"
     except Exception as exc:
-        err_msg = str(exc)
-        if settings.groq_api_key and settings.groq_api_key in err_msg:
-            err_msg = err_msg.replace(settings.groq_api_key, "[REDACTED]")
+        # Log nested exceptions for diagnosis; never send raw errors to clients.
+        import traceback
+        details = "".join(traceback.format_exception(exc))
+        for secret in (settings.groq_api_key, settings.secret_key, bearer_token, settings.database_url):
+            if secret:
+                details = details.replace(secret, "[REDACTED]")
+        logging.getLogger(__name__).error("Agent turn failed:\n%s", details)
+        err_msg = "The agent could not complete this request. Please try again."
         yield {
             "event": "error",
             "data": {"code": "AGENT_RUNTIME_ERROR", "message": f"Agent error: {err_msg}"},

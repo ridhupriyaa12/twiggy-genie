@@ -251,7 +251,8 @@ def check_diet_compatibility(effective_diet: str, dish_veg_type: str | None, dis
 
 def get_dish_effective_allergens(dish_allergens: list[str] | None, dish_name: str, dish_veg_type: str | None) -> tuple[set[str], bool]:
     """Return (normalized_allergens, metadata_known). Adds conservative inferences from veg_type and name."""
-    metadata_known = isinstance(dish_allergens, list)
+    # Empty lists in the seeded dataset may mean missing information.
+    metadata_known = isinstance(dish_allergens, list) and bool(dish_allergens)
     found: set[str] = set()
     if metadata_known:
         for a in dish_allergens:
@@ -457,3 +458,4 @@ def compute_order_status(placed_at: datetime, cancelled: bool, stage_seconds: in
         "seconds_to_next_stage": secs_to_next,
         "timeline": [{"stage": s, "reached": idx <= stage_idx} for idx, s in enumerate(ORDER_STAGES)],
     }
+

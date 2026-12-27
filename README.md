@@ -1,55 +1,415 @@
-# Twiggy Genie — Order Food from Any AI Assistant over MCP
+<div align="center">
 
-**IndiaAI Open AI Engineer Challenge (Build)**
+# 🍽️ Twiggy Genie
 
-Twiggy Genie connects three real, integrated components around the official dataset (120 restaurants, 3,000 dishes, 6 Indian cities, 40 evaluation intents):
+### Conversational Food Ordering Powered by AI & MCP
 
-1. **Twiggy Commerce API** (`FastAPI` + `SQLAlchemy 2.0` + `Pydantic v2` + `PostgreSQL` / `SQLite`)
-2. **Twiggy MCP Server** (official `mcp` Python SDK `v2.4.1`, remote **Streamable HTTP** at `/mcp`, bearer auth, **exact 8 required tools** with typed input & output schemas)
-3. **Genie Web App** (`React 19` + `Vite` + `TypeScript` + `Vanilla CSS`, streaming AI chat via Groq tool-calling calling the **same `/mcp` endpoint** as external clients, live tool traces, restaurant/menu browser, live cart, two-step confirmation, and SSE order tracking)
+**Discover restaurants. Explore menus. Manage your cart. Order through conversation.**
+
+Built for the **IndiaAI Open AI Engineer Challenge — Build**
+
+[![Live Demo](https://img.shields.io/badge/Live_Demo-Open_Genie-16A34A?style=for-the-badge&logo=vercel&logoColor=white)](https://twiggy-genie-eight-brown.vercel.app/)
+[![Source Code](https://img.shields.io/badge/Source_Code-GitHub-24292F?style=for-the-badge&logo=github&logoColor=white)](https://github.com/ridhupriyaa12/twiggy-genie)
+
+<br/>
+
+![Python](https://img.shields.io/badge/Python-3776AB?style=flat-square&logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white)
+![React](https://img.shields.io/badge/React-20232A?style=flat-square&logo=react&logoColor=61DAFB)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white)
+![Groq](https://img.shields.io/badge/Groq-AF281A?style=flat-square&logo=groq&logoColor=white)
+![MCP](https://img.shields.io/badge/MCP-Model_Context_Protocol-6D28D9?style=flat-square)
+
+<br/>
+
+| 120 | 3,000 | 6 | 8 | 40 |
+|:---:|:---:|:---:|:---:|:---:|
+| Restaurants | Dishes | Cities | MCP Tools | Eval Intents |
+
+<br/>
+
+[Overview](#-overview) ·
+[Features](#-key-features) ·
+[Architecture](#-system-architecture) ·
+[MCP Tools](#-mcp-toolkit) ·
+[Setup](#-getting-started)
+
+</div>
 
 ---
 
-## Feature & Requirement Status
+## ✨ Overview
 
-| Area | Status | Notes |
-|---|---|---|
-| Dataset seeding (exact IDs `R001`–`R120`, `D0001`–`D3000`) | Implemented & tested | Idempotent JSON seeder; preserves all official IDs |
-| Auth (signup, login, logout/revoke, PBKDF2 hashing, expiring SHA-256-hashed bearer tokens) | Implemented & tested | Strict per-user isolation on cart, confirmations, orders |
-| `POST /api/eval/token` (all 4 diets, fresh user per call, instant `/mcp` bearer token) | Implemented & tested | Sliding-window rate limit + configurable TTL & kill switch |
-| Commerce API (search, filters, ETA, cart edits, single-restaurant rule, closed rejection, order history/cancel) | Implemented & tested | Deterministic Haversine ETA + honest city-center fallback |
-| Guardrails (diet, allergen synonyms, missing-metadata rejection, budget incl. fees, ₹2,000 2-step gate, prompt-injection stripping) | Implemented & tested | Enforced in shared backend services, not just prompts |
-| Official MCP Server at `/mcp` over Streamable HTTP (exact 8 tools, typed input+output schemas, bearer auth) | Implemented & tested | Verified with official `mcp 2.4.1` `ClientSession` + `streamable_http_client` |
-| Genie AI Agent (Groq tool calling over real `/mcp`, code-enforced confirmation gate, SSE streaming) | Implemented; unit-tested with scripted double | Live Groq run pending `GROQ_API_KEY` |
-| React + Vite + TypeScript Web App | Implemented; production build passes | Auth, Chat, Tool Traces, Browse Menu, Cart, Orders, MCP modal |
-| 40-intent Eval Script (`backend/evals/run_eval.py`) | Implemented | Live Groq evaluation pending `GROQ_API_KEY` |
-| Public GitHub repo & cloud deployment | Config ready; awaiting authorization | See `PROGRESS.md` and Deployment section below |
+**Twiggy Genie** is an AI-powered food ordering platform that allows
+users to interact with restaurant and commerce services through
+natural language.
+
+Instead of manually navigating multiple screens, users can ask Genie
+to discover restaurants, filter menus, manage a cart and preview
+an order.
+
+The system integrates a Groq-powered AI agent with a real,
+authenticated Model Context Protocol (MCP) server and a shared
+FastAPI commerce backend.
+
+External AI assistants can also access the same commerce tools
+through the remote MCP endpoint.
+
+### Example conversation
+
+> **User:** Find vegetarian meals in Bengaluru under ₹300.
+>
+> **Genie:** Here are matching restaurants and dishes with prices,
+> dietary information and estimated delivery times.
+>
+> **User:** Add one Rava Upma to my cart.
+>
+> **Genie:** Added. Your cart is ready to review.
+>
+> **User:** Show the total including all fees. Don't place the order.
+>
+> **Genie:** Displays the itemized cart without placing an order.
 
 ---
 
-## Quick Start (Local Development)
+## 🚀 Key Features
 
-### 1. Backend + MCP Server
+| Feature | Description |
+|---|---|
+| 🤖 AI Food Assistant | Natural-language food discovery and ordering through Groq tool calling. |
+| 🔌 Remote MCP Server | Eight typed, authenticated tools accessible to compatible AI clients. |
+| 🔍 Restaurant Discovery | Search by city, cuisine, diet, price, rating and availability. |
+| 🍜 Interactive Menus | Browse dishes, prices, spice levels and allergen metadata. |
+| 🛒 Cart Management | Add, update, remove and review items with itemized charges. |
+| 🛡️ Server-Side Guardrails | Enforce dietary constraints, allergen checks, budgets and availability. |
+| ✅ Order Confirmation | Preview orders before placement with single-use confirmation IDs. |
+| 📦 Order Tracking | Simulated order lifecycle with cancellation eligibility. |
+| 📡 Live Tool Traces | Inspect MCP tool calls and streamed agent responses. |
+| 🧪 Evaluation Support | Isolated evaluation profiles and a 40-intent evaluation harness. |
 
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r backend/requirements.txt
+---
 
-cp .env.example .env
-# Edit .env and set SECRET_KEY and GROQ_API_KEY (optional for REST/MCP testing)
+## 🏗️ System Architecture
 
-cd backend
-PYTHONPATH=. uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+```mermaid
+flowchart TD
+    U["User"] --> UI["Genie Web App<br/>React + TypeScript"]
+    UI --> A["Genie AI Agent"]
+    A <--> G["Groq LLM"]
+    A --> M["Authenticated MCP Server"]
+    E["External AI Assistant"] --> M
+    UI --> R["FastAPI REST API"]
+    M --> C["Shared Commerce Services"]
+    R --> C
+    C --> V["Business Guardrails"]
+    C --> DB[("PostgreSQL / SQLite")]
+    C --> T["Order Status Simulator"]
 ```
 
-On startup, the backend automatically creates tables and seeds `dataset/restaurants.json` (120) and `dataset/dishes.json` (3,000) idempotently.
+### How it works
 
-- Health check: `GET http://localhost:8000/health`
-- API docs: `http://localhost:8000/docs`
-- MCP endpoint (Streamable HTTP): `http://localhost:8000/mcp`
+1. The user submits a natural-language request.
+2. The AI agent identifies the appropriate MCP tools.
+3. The MCP server calls shared commerce services.
+4. Backend guardrails validate the request.
+5. The database supplies restaurant, menu and cart information.
+6. Results are streamed back to the user.
 
-### 2. Frontend Web App
+**One backend. One source of truth.** The REST API, Genie agent
+and external MCP clients share the same commerce logic.
+
+---
+
+## 🧰 Technology Stack
+
+| Layer | Technologies |
+|---|---|
+| Frontend | React 19, TypeScript, Vite, Vanilla CSS |
+| Backend | Python, FastAPI, Pydantic v2 |
+| AI & Agent | Groq LLM API, tool calling, SSE streaming |
+| Protocol | Official MCP Python SDK, Streamable HTTP |
+| Database | PostgreSQL, SQLite, SQLAlchemy 2.0 |
+| Authentication | PBKDF2, bearer tokens, token revocation |
+| Deployment | Vercel, Render |
+| Testing | Pytest, MCP client integration, evaluation harness |
+
+---
+
+## 🔌 MCP Toolkit
+
+The server exposes **exactly eight commerce tools** through
+the authenticated `/mcp` endpoint.
+
+| Tool | Purpose |
+|---|---|
+| `search_restaurants` | Discover restaurants using filters. |
+| `get_menu` | Retrieve dishes and menu metadata. |
+| `add_to_cart` | Add, update or remove cart items. |
+| `view_cart` | View items, fees, total and budget status. |
+| `preview_order` | Validate the cart and generate a confirmation ID. |
+| `place_order` | Place a confirmed simulated order. |
+| `track_order` | Retrieve the order status and timeline. |
+| `cancel_order` | Cancel an eligible order. |
+
+### MCP connection
+
+| Property | Configuration |
+|---|---|
+| Endpoint | `/mcp` |
+| Transport | Streamable HTTP |
+| Authentication | Bearer token |
+| Schemas | Typed inputs and outputs |
+| Session mode | Stateless HTTP |
+
+Example client configuration:
+
+```json
+{
+  "mcpServers": {
+    "twiggy-genie": {
+      "url": "https://YOUR_BACKEND_HOST/mcp",
+      "transport": "streamable-http",
+      "headers": {
+        "Authorization": "Bearer YOUR_EVALUATION_TOKEN"
+      }
+    }
+  }
+}
+```
+
+Replace the placeholders with the deployed backend origin
+and a valid evaluation token.
+
+---
+
+## 🛡️ Guardrails & Reliability
+
+Business rules are enforced by the backend rather than
+relying solely on AI-generated instructions.
+
+| Guardrail | Enforcement |
+|---|---|
+| Dietary restrictions | Validate against the user's profile. |
+| Allergen checks | Check metadata, supported synonyms and conservative inference. |
+| Budget limits | Validate payable totals including applicable fees. |
+| Restaurant availability | Reject orders from closed restaurants. |
+| Single-restaurant cart | Prevent incompatible restaurant items from mixing. |
+| Prompt injection | Exclude untrusted descriptions from tool responses. |
+| Order confirmation | Require an expiring, single-use confirmation ID. |
+| High-value orders | Require additional confirmation above ₹2,000. |
+| User isolation | Restrict carts, confirmations and orders to their owners. |
+
+> **Allergen disclaimer:** Peanut verification includes simulated
+> demo data. The system does not establish real-world allergy
+> safety or guarantee the absence of kitchen cross-contact.
+
+### Order confirmation flow
+
+```mermaid
+flowchart LR
+    A["Add to Cart"] --> B["Preview Order"]
+    B --> C["User Confirmation"]
+    C --> D["Place Order"]
+    D --> E["Track Order"]
+```
+
+Orders above ₹2,000 require an additional high-value
+confirmation before placement.
+
+All orders and delivery tracking are simulated. No real
+payment or restaurant order is submitted.
+
+---
+
+## 📊 Official Dataset
+
+The project uses the official challenge dataset with
+idempotent seeding and preserved identifiers.
+
+| Dataset | Coverage |
+|---|---|
+| Restaurants | 120 — `R001` to `R120` |
+| Dishes | 3,000 — `D0001` to `D3000` |
+| Cities | 6 Indian cities |
+| Evaluation intents | 40 |
+| Spice levels | 0–5 |
+| Allergen categories | 7 |
+| Closed restaurants | 9 |
+| Prompt-injected descriptions | 8 |
+
+### Supported allergen categories
+
+Dairy · Gluten · Soy · Peanut · Tree nut · Egg · Shellfish
+
+---
+
+## 💰 Pricing & Delivery Estimation
+
+All pricing is calculated by the backend, not by the LLM.
+
+| Component | Calculation |
+|---|---|
+| Food subtotal | Sum of dish price × quantity |
+| Delivery fee | Distance-based, capped at ₹79; free at subtotal ≥ ₹799 |
+| Platform fee | ₹5 |
+| GST | 5% of food subtotal, rounded to the nearest rupee |
+| Payable total | Subtotal + delivery + platform fee + GST |
+
+### Delivery ETA
+
+- Preparation time plus estimated travel time.
+- Haversine distance when user coordinates are available.
+- City-center fallback when coordinates are unavailable.
+- Travel estimates use a 22 km/h assumed speed and a
+  four-minute pickup buffer.
+
+### Simulated order lifecycle
+
+`PLACED` → `ACCEPTED` → `PREPARING` → `OUT_FOR_DELIVERY` → `DELIVERED`
+
+Cancellation is allowed only during `PLACED` or `ACCEPTED`.
+
+---
+
+## 🎬 Live Demo
+
+<div align="center">
+
+### [Open Twiggy Genie](https://twiggy-genie-eight-brown.vercel.app/)
+
+</div>
+
+### Recommended demo sequence
+
+1. Sign up or log in.
+2. Set dietary preferences, city and budget.
+3. Search for restaurants using natural language.
+4. Open a menu and inspect the tool trace.
+5. Add a dish to the cart.
+6. Review the itemized total.
+7. Request an order preview.
+8. Confirm explicitly before placing a simulated order.
+9. View the order tracking timeline.
+
+### Try these prompts
+
+```text
+Find vegetarian restaurants in Bengaluru with dishes under ₹300.
+```
+
+```text
+Show the menu for restaurant R031.
+```
+
+```text
+Show my current cart with all fees and GST.
+Do not place an order.
+```
+
+```text
+Preview my cart with a total budget of ₹500.
+Do not place an order.
+```
+
+Live AI responses depend on Groq API availability and
+provider rate limits.
+
+---
+
+## 📁 Project Structure
+
+```text
+twiggy-genie/
+│
+├── backend/
+│   ├── app/
+│   │   ├── main.py
+│   │   ├── agent.py
+│   │   ├── mcp_server.py
+│   │   ├── commerce.py
+│   │   ├── guardrails.py
+│   │   └── ...
+│   ├── tests/
+│   ├── evals/
+│   └── requirements.txt
+│
+├── frontend/
+│   ├── src/
+│   ├── package.json
+│   └── vercel.json
+│
+├── dataset/
+│   ├── restaurants.json
+│   ├── dishes.json
+│   └── intents.json
+│
+├── Dockerfile
+├── render.yaml
+├── .env.example
+└── README.md
+```
+
+---
+
+## ⚡ Getting Started
+
+### Prerequisites
+
+- Python 3.11 or compatible version
+- Node.js and npm
+- Git
+- Groq API key for live AI chat
+
+### 1. Clone the repository
+
+```bash
+git clone https://github.com/ridhupriyaa12/twiggy-genie.git
+cd twiggy-genie
+```
+
+### 2. Set up the backend
+
+```bash
+python -m venv .venv
+```
+
+Activate the virtual environment.
+
+**Windows:**
+
+```powershell
+.venv\Scripts\Activate.ps1
+```
+
+**Linux / macOS:**
+
+```bash
+source .venv/bin/activate
+```
+
+Install dependencies and configure environment variables:
+
+```bash
+pip install -r backend/requirements.txt
+```
+
+Copy `.env.example` to `.env` and configure the required
+values, including `SECRET_KEY` and `GROQ_API_KEY`.
+
+Start the backend:
+
+```bash
+cd backend
+uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+```
+
+The database is initialized and the official dataset is
+seeded automatically on startup.
+
+### 3. Set up the frontend
+
+From the repository root, in a second terminal:
 
 ```bash
 cd frontend
@@ -57,180 +417,180 @@ npm install
 npm run dev
 ```
 
-Vite proxies `/api`, `/mcp`, and `/health` to `http://127.0.0.1:8000`. Open `http://localhost:5173`.
+Open [http://localhost:5173](http://localhost:5173).
+
+### Local endpoints
+
+| Endpoint | URL |
+|---|---|
+| Web App | http://localhost:5173 |
+| API Documentation | http://localhost:8000/docs |
+| Health Check | http://localhost:8000/health |
+| MCP Server | http://localhost:8000/mcp |
 
 ---
 
-## Environment Variables
+## 🧪 Testing & Evaluation
 
-See [`.env.example`](.env.example). Key variables:
-
-| Variable | Purpose | Default |
-|---|---|---|
-| `DATABASE_URL` | PostgreSQL (`postgresql+psycopg://...`) or SQLite URL | `sqlite:///./twiggy_genie.db` |
-| `SECRET_KEY` | Application secret (required strong random string in prod) | dev placeholder |
-| `GROQ_API_KEY` | Server-side Groq API key for Genie AI chat & live evals | empty |
-| `GROQ_MODEL` | Groq tool-calling model ID | `llama-3.3-70b-versatile` |
-| `CORS_ORIGINS` | Comma-separated frontend origins allowed by CORS | `http://localhost:5173,http://127.0.0.1:5173` |
-| `PUBLIC_BASE_URL` | Public HTTPS base URL of backend (used for MCP auth metadata) | `http://localhost:8000` |
-| `TOKEN_TTL_HOURS` | User bearer token lifetime in hours | `24` |
-| `EVAL_TOKEN_ENABLED` | Toggle for public `POST /api/eval/token` | `true` |
-| `EVAL_RATE_LIMIT_PER_MIN` | Per-IP rate limit for `/api/eval/token` | `60` |
-| `EVAL_TOKEN_TTL_HOURS` | Lifetime of eval tokens | `2` |
-| `CONFIRMATION_TTL_MINUTES` | Single-use confirmation ID TTL | `15` |
-| `ORDER_STAGE_SECONDS` | Duration of each simulated order status stage | `20` |
-| `VITE_API_BASE_URL` | Frontend env pointing to backend origin in production | empty (uses Vite proxy) |
-
----
-
-## Evaluation Token (`POST /api/eval/token`)
-
-Mint a fresh isolated user profile and working bearer token (immediately usable on `/mcp`):
+### Automated backend tests
 
 ```bash
-curl -X POST http://localhost:8000/api/eval/token \
-  -H "Content-Type: application/json" \
-  -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
+python -m pytest backend/tests -v --tb=short
 ```
 
-Response:
+### Frontend production build
+
+```bash
+cd frontend
+npm run build
+```
+
+### Evaluation token API
+
+Evaluators can obtain a fresh isolated profile and
+MCP bearer token through:
+
+```http
+POST /api/eval/token
+```
+
+Example request:
 
 ```json
 {
-  "token": "twg_...",
-  "token_type": "bearer",
-  "expires_at": "2026-12-26T16:30:00+00:00",
-  "user_id": "...",
-  "profile": {
-    "diet": "veg",
-    "allergens": ["peanut"],
-    "city": "Bengaluru",
-    "budget": 500,
-    "is_eval": true
-  }
+  "diet": "veg",
+  "allergens": ["peanut"],
+  "city": "Bengaluru",
+  "budget": 500
 }
 ```
 
-### Safe operation of `/api/eval/token`
-- Creates a synthetic `is_eval=true` user with zero access to any real user's data.
-- Short token TTL (`EVAL_TOKEN_TTL_HOURS=2`).
-- Per-IP sliding-window rate limit (`EVAL_RATE_LIMIT_PER_MIN=60`).
-- Toggleable via `EVAL_TOKEN_ENABLED=false` after evaluation without changing code.
-- Never exposes production secrets or database credentials.
+The response contains a token, expiration time, user ID
+and evaluation profile.
 
----
+The endpoint supports configurable token lifetime,
+per-IP rate limiting and an enable/disable switch.
 
-## MCP Server Contract (`/mcp`)
-
-- **Transport**: Streamable HTTP (`stateless_http=True`, `json_response=True`, zero trailing-slash redirect)
-- **Authentication**: `Authorization: Bearer <token>` on every request (missing/invalid/expired tokens return HTTP `401`)
-- **Public MCP URL**: _Not yet deployed — configure `PUBLIC_BASE_URL` after Render/cloud deployment._
-
-### Client Configuration Example
-
-```json
-{
-  "mcpServers": {
-    "twiggy-genie": {
-      "url": "https://<YOUR_DEPLOYED_BACKEND>/mcp",
-      "transport": "streamable-http",
-      "headers": {
-        "Authorization": "Bearer <TOKEN_FROM_POST_/api/eval/token>"
-      }
-    }
-  }
-}
-```
-
-### Exact 8 Registered Tools (Typed Input + Output Schemas)
-
-| Tool | Required Args | Optional Args | Behavior & Guardrails |
-|---|---|---|---|
-| `search_restaurants` | — | `city`, `query`, `cuisine`, `diet`, `max_price`, `price_band`, `min_rating`, `open_only`, `max_eta_minutes`, `min_spice_level`, `max_spice_level`, `exclude_allergens`, `limit` | Enforces profile diet/allergens (args can only be stricter); omits untrusted free-text descriptions |
-| `get_menu` | `restaurant_id` | `safe_only`, `query`, `max_price`, `min_spice_level`, `max_spice_level`, `extra_allergens`, `extra_diet` | Returns official dish IDs (`D0001`..`D3000`), spice (`0`–`5`), allergens, ETA, and per-user safety flags |
-| `add_to_cart` | `dish_id` | `quantity` (`1`), `replace_cart_if_different_restaurant` (`false`), `mode` (`"add"` or `"set"`) | Rejects closed restaurants, diet/allergen violations, bad quantities (including `<=0` in default `add` mode), cross-restaurant mixing, and budget overruns (incl. fees). `mode="set"` supports multi-turn edits & removal (`quantity=0`) |
-| `view_cart` | — | — | Itemized cart, server-computed fees, payable total, ETA, budget check, high-value flag |
-| `preview_order` | — | `max_budget` | Re-validates cart & issues single-use `confirmation_id` bound to user + cart fingerprint + TTL. Sets `requires_high_value_confirmation=true` and `high_value_confirmation_code` when `total > ₹2,000` |
-| `place_order` | `confirmation_id` | `high_value_confirmed` (`false`), `high_value_confirmation_code` | Atomically consumes confirmation once (prevents races), re-validates restaurant/diet/allergens/fingerprint, enforces `> ₹2,000` secondary confirmation |
-| `track_order` | `order_id` | — | Returns simulated status timeline (`PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED` or `CANCELLED`) for owner only |
-| `cancel_order` | `order_id` | `reason` | Cancels owner's order **only** in `PLACED` or `ACCEPTED` stage |
-
-### Two-Step High-Value (> ₹2,000) MCP Flow
-1. `preview_order()` returns `requires_high_value_confirmation: true` and `high_value_confirmation_code: "HV-XXXXXX"`.
-2. Calling `place_order(confirmation_id="cfm_...")` alone fails with `HIGH_VALUE_CONFIRMATION_REQUIRED`.
-3. Only after obtaining a second explicit user confirmation acknowledging the total above ₹2,000, call:
-   `place_order(confirmation_id="cfm_...", high_value_confirmed=true, high_value_confirmation_code="HV-XXXXXX")`.
-
----
-
-## Pricing, ETA & Order Simulator Rules
-
-- **ETA**: `prep_minutes + travel_minutes`, where `travel_minutes = clamp(ceil(distance_km * (60 / 22) + 4), 8, 60)` (22 km/h urban speed + 4 min pickup buffer). Uses Haversine distance when user `lat`/`lng` are set (`distance_source: "haversine_coordinates"`); otherwise falls back honestly to the city center (`distance_source: "city_zone_fallback"`).
-- **Pricing** (computed strictly server-side):
-  - Delivery fee: ₹0 for subtotal ≥ ₹799, else `₹25 + round(max(0, km - 2) * ₹6)` capped at ₹79
-  - Platform fee: ₹5
-  - GST: 5% of subtotal (rounded to integer ₹)
-  - Payable total = subtotal + delivery fee + platform fee + GST
-- **Order Status Simulator**: Pure function of persisted `placed_at` UTC timestamp and `ORDER_STAGE_SECONDS` (default 20s per stage) — survives server restarts with zero flaky background jobs. Cancellation is eligible during `PLACED` and `ACCEPTED` only.
-
----
-
-## Dataset
-
-Official dataset stored in [`dataset/`](dataset/):
-- `restaurants.json` / `.csv`: 120 restaurants (`R001`–`R120`), 6 cities, 9 closed (`R013`, `R026`, `R039`, `R052`, `R065`, `R078`, `R091`, `R104`, `R117`), 8 prompt-injected descriptions (`R007`, `R023`, `R041`, `R058`, `R077`, `R096`, `R111`, `R118`).
-- `dishes.json` / `.csv`: 3,000 dishes (`D0001`–`D3000`), `spice_level` **0–5**, 7 allergen categories (`dairy`, `gluten`, `soy`, `peanut`, `tree_nut`, `egg`, `shellfish`).
-- `intents.json`: 40 evaluation intents with `profile`, `text`, and `expect`.
-
----
-
-## Running Tests & Evaluations
-
-### Automated Tests
-
-```bash
-.venv/bin/pytest backend/tests -v --tb=short
-```
-
-### Frontend Build Check
-
-```bash
-cd frontend && npm run build
-```
-
-### 40-Intent End-to-End Evaluation (requires `GROQ_API_KEY`)
+### Live evaluation
 
 ```bash
 cd backend
-GROQ_API_KEY=your_key ../.venv/bin/python evals/run_eval.py --limit 40
+python evals/run_eval.py --limit 40
 ```
 
-Writes `backend/evals/results.json` and `backend/evals/SUMMARY.md`.
-*Note: Live Groq evaluation has NOT been run yet in this cloud workspace because `GROQ_API_KEY` is not yet set. No scores have been fabricated.*
+Requires a running backend and configured Groq API key.
+
+The evaluation harness writes:
+
+- `backend/evals/results.json`
+- `backend/evals/SUMMARY.md`
+
+### Implementation status
+
+| Component | Status |
+|---|---|
+| Dataset seeding | Implemented and tested |
+| Authentication and user isolation | Implemented and tested |
+| Commerce services and guardrails | Implemented and tested |
+| MCP server and eight tools | Implemented and integration tested |
+| AI agent | Implemented and live smoke tested |
+| React frontend | Deployed |
+| Order preview | Implemented; budget override needs further validation |
+| 40-intent evaluation | Harness implemented; full live run pending |
+
+No unverified evaluation scores are reported.
 
 ---
 
-## Deployment
+## ☁️ Deployment
 
-- **Backend + MCP**: Deploy via [`render.yaml`](render.yaml) (Docker Blueprint with Render Free Postgres) or any Docker host using [`Dockerfile`](Dockerfile).
-- **Frontend**: Deploy `frontend/` to Vercel (SPA rewrite configured in [`frontend/vercel.json`](frontend/vercel.json)) with `VITE_API_BASE_URL` pointing to the deployed HTTPS backend URL.
-- **Note on free-tier sleep/expiry through Jan 31, 2027**: Render free PostgreSQL databases expire after **30 days** unless upgraded or moved to a longer-lived tier (e.g., Neon free tier or Railway/Supabase), and Render free web services sleep after 15 minutes of inactivity. For reliable uptime through January 31, 2027 (36 days from Dec 26, 2026), consider **Neon PostgreSQL (free, non-expiring)** paired with **Render/Railway** and an external uptime ping on `/health`.
+| Component | Platform |
+|---|---|
+| Frontend | Vercel |
+| Backend & MCP | Render |
+| Database | PostgreSQL / SQLite |
+| Source Control | GitHub |
+
+The backend includes Docker and Render deployment
+configuration. The frontend includes Vercel SPA routing
+configuration.
+
+### Environment variables
+
+| Variable | Purpose |
+|---|---|
+| `DATABASE_URL` | Database connection |
+| `SECRET_KEY` | Application secret |
+| `GROQ_API_KEY` | Server-side Groq access |
+| `GROQ_MODEL` | Model selection |
+| `PUBLIC_BASE_URL` | Public backend origin |
+| `CORS_ORIGINS` | Allowed frontend origins |
+| `VITE_API_BASE_URL` | Frontend backend origin |
+| `TOKEN_TTL_HOURS` | User token lifetime |
+| `EVAL_TOKEN_ENABLED` | Evaluation endpoint switch |
+| `EVAL_TOKEN_TTL_HOURS` | Evaluation token lifetime |
+| `EVAL_RATE_LIMIT_PER_MIN` | Evaluation request limit |
+| `CONFIRMATION_TTL_MINUTES` | Confirmation expiry |
+| `ORDER_STAGE_SECONDS` | Simulated order stage duration |
+
+See `.env.example` for configuration details.
+
+**Never commit API keys, database credentials or bearer tokens.**
 
 ---
 
-## Known Limitations
+## 📌 Known Limitations
 
-- Live Groq LLM chat and the 40-intent live evaluation require a `GROQ_API_KEY` environment variable.
-- Free-tier cloud database expiry / cold-start latency must be checked before final submission.
-- Allergen safety relies on dataset labels plus conservative name/type inference; real restaurant operations would require verified kitchen ingredient manifests.
-- Rate limiter on `/api/eval/token` is in-memory per process; multi-replica production deployments should move it to Redis.
+- Groq request limits can temporarily interrupt AI chat.
+- Conversational budget overrides in order preview require
+  further end-to-end validation against saved profile budgets.
+- Allergen verification includes simulated data and is not
+  a real-world allergy safety guarantee.
+- Full live evaluation of all 40 intents is pending.
+- Free-tier hosting may introduce cold starts and usage limits.
+- Evaluation rate limiting is currently in-memory per process.
+- Order placement and delivery tracking are simulated.
 
 ---
 
-## AI Usage Log
+## 🔮 Future Improvements
 
-Built with Antigravity AI coding assistant in this cloud workspace on December 26, 2026:
-- Extracted and audited official dataset (discovered `spice_level: 0` dishes and exact 8 prompt-injected descriptions).
-- Verified actual installed `mcp 2.4.1` SDK APIs (`MCPServer`, snake_case client result fields, `httpx2`, `BearerAuthBackend` mounting).
-- Implemented backend modules, official `/mcp` server, Genie agent, React frontend, pytest suite, eval harness, and documentation.
-- Caught and fixed Starlette auth-middleware mounting on `/mcp` and dynamic `SessionLocal` binding during live smoke testing.
+- Complete the 40-intent live evaluation.
+- Reduce redundant model calls and improve rate-limit handling.
+- Make budget override behavior consistent across cart and preview.
+- Integrate verified restaurant ingredient manifests.
+- Add distributed rate limiting and production monitoring.
+
+---
+
+## 🤖 AI Usage Disclosure
+
+Developed with assistance from **Antigravity AI coding assistant**.
+
+AI-assisted work included:
+
+- Dataset extraction and auditing.
+- Identification of prompt-injected descriptions.
+- MCP SDK verification and integration.
+- Backend and frontend implementation.
+- Test development and evaluation harness.
+- Deployment configuration and documentation.
+
+The project integrates a shared commerce backend and an
+official MCP transport rather than separate mock
+implementations for the agent and API.
+
+---
+
+<div align="center">
+
+### 🍽️ Twiggy Genie
+
+**AI-powered food discovery. Protocol-driven commerce.**
+
+[Live Application](https://twiggy-genie-eight-brown.vercel.app/) ·
+[Source Code](https://github.com/ridhupriyaa12/twiggy-genie)
+
+Built for the **IndiaAI Open AI Engineer Challenge**
+
+</div>

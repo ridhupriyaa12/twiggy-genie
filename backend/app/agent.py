@@ -1,4 +1,3 @@
-
 """Twiggy Genie AI Agent.
 
 Connects Groq to the Twiggy MCP server and streams tool results,
@@ -142,12 +141,36 @@ def extract_conversation_constraints(
 
 
 def _is_cart_add_request(message: str) -> bool:
+    if re.search(
+        r"\b(?:do not|don't|never)\s+(?:add|put|change|modify)\b",
+        message,
+        re.I,
+    ):
+        return False
+
     return bool(
         re.search(
             r"\b(add|put)\b.*\b(cart|basket)\b",
             message,
             re.I,
         )
+    )
+
+
+def _is_meal_recommendation(message: str) -> bool:
+    return bool(
+        re.search(
+            r"\b(recommend|suggest|find|pick|choose)\b",
+            message,
+            re.I,
+        )
+        and re.search(
+            r"\b(meal|dish|food|lunch|dinner|breakfast|"
+            r"meals|dishes|options)\b",
+            message,
+            re.I,
+        )
+        and not _is_cart_add_request(message)
     )
 
 
@@ -196,13 +219,16 @@ def _build_system_prompt(
         "2. Ask one concise question if an ordering request is ambiguous.\n"
         "3. For menu browsing, use get_menu with safe_only=false unless "
         "the user requests safe-only results. Label unverified dishes.\n"
-        "4. For ordering with allergies, use safe_only=true. Never add "
-        "unsafe or unverified dishes. If no verified dishes are returned, "
-        "explain that you cannot add the requested dish. Do not fetch "
-        "an unfiltered menu to bypass the safety restriction.\n"
+        "4. For recommendations or ordering with allergies, use "
+        "safe_only=true. Never add unsafe or unverified dishes. "
+        "If no verified dishes are returned, explain that you cannot "
+        "verify the requested dish. Do not fetch an unfiltered menu "
+        "to bypass the safety restriction.\n"
         "5. Use view_cart and add_to_cart for cart changes. "
         "Use mode=set for quantity changes and quantity=0 for removal.\n"
-        "6. Respect budget including delivery, platform fees and GST.\n"
+        "6. Respect budget including delivery, platform fees and GST "
+        "when ordering. For dish recommendations, respect the requested "
+        "dish price cap and distinguish it from the payable total.\n"
         "7. Always call preview_order and show the full itemized "
         "cart, fees, total and ETA before asking for confirmation.\n"
         "8. Never place an order without explicit confirmation. "
@@ -215,6 +241,19 @@ def _build_system_prompt(
         "unless the tool confirms it.\n"
         "11. If menu cards are displayed, do not repeat the full "
         "menu in text. Give a short summary and relevant warnings.\n"
+        "12. For meal recommendations, follow the requested number "
+        "of dishes. Use only dishes returned by the tools that meet "
+        "the diet and price constraints. If no qualifying dish is "
+        "verified, say so. Do not claim a simulated verification "
+        "is a restaurant confirmation or a real allergy guarantee.\n"
+        "13. If a tool marks verification as simulated, explicitly "
+        "say it is simulated demo data and does not establish "
+        "real-world allergy safety. Advise confirming ingredients "
+        "and cross-contact with the restaurant before ordering.\n"
+        "14. Do not modify the cart unless the user explicitly asks. "
+        "A request to find or recommend a meal is read-only. "
+        "For a request for one meal, return one dish name, "
+        "restaurant name, and price, not an entire menu.\n"
     )
 
 
@@ -389,40 +428,6 @@ def get_or_create_chat_session(
     return chat_session
 
 
-def _menu_reply(
-    parsed: dict,
-    allergens: list[str],
-) -> str:
-    name = parsed.get("restaurant_name") or "Restaurant"
-    dishes = parsed.get("dishes") or []
-
-    if not dishes:
-        if allergens:
-            return (
-                f"I couldn't verify any suitable dishes at {name} "
-                f"for your {', '.join(allergens)} allergy. "
-                "Please confirm ingredients and cross-contact "
-                "with the restaurant before ordering."
-            )
-        return f"No menu items were returned for {name}."
-
-    lines = [
-        f"Here are the available menu items from {name}."
-    ]
-
-    if parsed.get("is_open") is False:
-        lines.append("This restaurant is currently closed.")
-
-    if allergens:
-        lines.append(
-            f"Allergy warning: Please confirm ingredients and "
-            f"cross-contact for {', '.join(allergens)} "
-            "with the restaurant before ordering."
-        )
-
-    return "\n\n".join(lines)
-
-
 async def run_agent_turn_stream(
     db: Session,
     user: User,
@@ -496,6 +501,7 @@ async def run_agent_turn_stream(
     )
 
     cart_add_request = _is_cart_add_request(message)
+    meal_recommendation = _is_meal_recommendation(message)
 
     user_msg = ChatMessage(
         session_id=session.id,
@@ -674,8 +680,28 @@ async def run_agent_turn_stream(
                             gate_error = None
 
                             if (
+                                meal_recommendation
+                                and fn_name in (
+                                    "add_to_cart",
+                                    "preview_order",
+                                    "place_order",
+                                )
+                            ):
+                                gate_error = {
+                                    "ok": False,
+                                    "error": {
+                                        "code": "READ_ONLY_REQUEST",
+                                        "message": (
+                                            "This is a meal recommendation "
+                                            "request. Do not modify the cart "
+                                            "or place an order."
+                                        ),
+                                    },
+                                }
+
+                            if (
                                 fn_name == "get_menu"
-                                and cart_add_request
+                                and (cart_add_request or meal_recommendation)
                                 and avoid
                             ):
                                 fn_args["safe_only"] = True
@@ -698,7 +724,7 @@ async def run_agent_turn_stream(
                                     },
                                 }
 
-                            if fn_name == "place_order":
+                            if fn_name == "place_order" and gate_error is None:
                                 if (
                                     pending_cfm is None
                                     or session.confirmation_stage == 0
@@ -825,6 +851,14 @@ async def run_agent_turn_stream(
                                         )
                                     )
 
+                                if meal_recommendation and turn_budget is not None:
+                                    existing_cap = fn_args.get("max_price")
+                                    fn_args["max_price"] = (
+                                        min(int(existing_cap), turn_budget)
+                                        if existing_cap is not None
+                                        else turn_budget
+                                    )
+
                             elif fn_name == "get_menu":
                                 if session.active_diet_constraint:
                                     fn_args["extra_diet"] = strictest_diet(
@@ -916,7 +950,8 @@ async def run_agent_turn_stream(
                             yield {"event": "tool_end", "data": trace}
 
                             if not (
-                                fn_name == "get_menu" and cart_add_request
+                                fn_name == "get_menu"
+                                and (cart_add_request or meal_recommendation)
                             ):
                                 for card in _extract_cards_from_tool(
                                     fn_name, parsed
@@ -989,7 +1024,8 @@ async def run_agent_turn_stream(
         }
         return
 
-    # Never replace an ordering response with a menu listing.
+    # Preserve the model's recommendation instead of replacing it
+    # with a generic menu message.
     if cart_add_request and cart_blocked and not cart_action_succeeded:
         allergens_text = ", ".join(avoid) or "your dietary restrictions"
         final_reply = (
@@ -1000,8 +1036,17 @@ async def run_agent_turn_stream(
             "restaurant before ordering."
         )
 
-    elif last_menu is not None and not cart_add_request:
-        final_reply = _menu_reply(last_menu, avoid)
+    # Browsing requests still receive menu cards and the model's
+    # response. Recommendation requests receive text, not full menus.
+    if meal_recommendation and avoid:
+        warning = (
+            "Verification, where marked simulated, uses demo data only "
+            "and does not establish real-world allergy safety. "
+            "Confirm ingredients and cross-contact with the restaurant "
+            "before ordering."
+        )
+        if "simulated" not in final_reply.lower():
+            final_reply += "\n\n" + warning
 
     chunk_size = 24
 

@@ -513,9 +513,9 @@ def sanitize_untrusted_text(
 
 
 ORDER_STAGES = (
-    "PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"
+    "PLACED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"
 )
-CANCELLABLE_STAGES = ("PLACED", "ACCEPTED")
+CANCELLABLE_STAGES = ("PLACED",)
 
 
 def compute_order_status(

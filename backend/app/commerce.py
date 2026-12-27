@@ -1988,8 +1988,7 @@ def cancel_order(
             (
                 f"Order '{oid}' is already in stage "
                 f"'{status_info['status']}' and can no longer "
-                "be cancelled (eligible only during PLACED "
-                "or ACCEPTED)."
+                "be cancelled (eligible only during PLACED)."
             ),
             409,
             {"status": status_info["status"]},

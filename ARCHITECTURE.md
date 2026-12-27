@@ -103,12 +103,12 @@ Defense in depth:
 Rather than relying on in-memory `asyncio.sleep` tasks or cron workers (which lose state on restart or container scale-to-zero), status is a pure deterministic function of persisted `orders.placed_at` (UTC) and `ORDER_STAGE_SECONDS` (default 20s):
 
 ```
-stage_index = min(4, floor((now_utc - placed_at_utc) / ORDER_STAGE_SECONDS))
-0: PLACED | 1: ACCEPTED | 2: PREPARING | 3: OUT_FOR_DELIVERY | 4: DELIVERED
+stage_index = min(3, floor((now_utc - placed_at_utc) / ORDER_STAGE_SECONDS))
+0: PLACED | 1: PREPARING | 2: OUT_FOR_DELIVERY | 3: DELIVERED
 ```
 
 - Cancelled orders store `cancelled = True`, `cancelled_at`, and `cancellation_reason`.
-- Cancellation is permitted **only** when `stage_index in (0, 1)` (`PLACED` or `ACCEPTED`).
+- Cancellation is permitted **only** when `stage_index == 0` (`PLACED`).
 - Frontend subscribes via SSE (`GET /api/orders/{order_id}/stream?token=...`) for live stage updates.
 
 ---

@@ -11,9 +11,9 @@ from app import agent, commerce, guardrails, models
 def test_order_simulator_progression_and_restart_persistence():
     now = datetime.now(timezone.utc)
     assert guardrails.compute_order_status(now, False, stage_seconds=20)["status"] == "PLACED"
-    assert guardrails.compute_order_status(now - timedelta(seconds=25), False, stage_seconds=20)["status"] == "ACCEPTED"
-    assert guardrails.compute_order_status(now - timedelta(seconds=45), False, stage_seconds=20)["status"] == "PREPARING"
-    assert guardrails.compute_order_status(now - timedelta(seconds=65), False, stage_seconds=20)["status"] == "OUT_FOR_DELIVERY"
+    assert guardrails.compute_order_status(now - timedelta(seconds=25), False, stage_seconds=20)["status"] == "PREPARING"
+    assert guardrails.compute_order_status(now - timedelta(seconds=45), False, stage_seconds=20)["status"] == "OUT_FOR_DELIVERY"
+    assert guardrails.compute_order_status(now - timedelta(seconds=65), False, stage_seconds=20)["status"] == "DELIVERED"
     assert guardrails.compute_order_status(now - timedelta(seconds=95), False, stage_seconds=20)["status"] == "DELIVERED"
     assert guardrails.compute_order_status(now - timedelta(seconds=10), True, stage_seconds=20)["status"] == "CANCELLED"
 
@@ -91,13 +91,15 @@ async def test_agent_confirmation_gate_blocks_premature_and_enforces_2step_high_
             )
         ]
         done1 = [e["data"] for e in events1 if e["event"] == "done"][0]
-        assert done1["confirmation_stage"] == 1
+        session_row = db_session.query(models.ChatSession).filter_by(id=done1["session_id"]).first()
+        assert session_row.confirmation_stage == 1
+        confirmation_id = session_row.pending_confirmation_id
         assert any(t.get("blocked_by_gate") for t in done1["tool_calls"] if t["name"] == "place_order")
         assert db_session.query(models.Order).filter_by(user_id=user.id).count() == 0
 
         # Turn 2: First explicit "yes" advances stage 1 -> 2 and STILL blocks placement (>₹2,000!)
         client2 = _ScriptedGroqClient([
-            {"kind": "tool", "id": "t4", "name": "place_order", "args": {"confirmation_id": done1["pending_confirmation_id"], "high_value_confirmed": True}},
+            {"kind": "tool", "id": "t4", "name": "place_order", "args": {"confirmation_id": confirmation_id, "high_value_confirmed": True}},
             {"kind": "text", "text": "Since this exceeds ₹2,000, please confirm a second time."},
         ])
         events2 = [
@@ -106,12 +108,13 @@ async def test_agent_confirmation_gate_blocks_premature_and_enforces_2step_high_
             )
         ]
         done2 = [e["data"] for e in events2 if e["event"] == "done"][0]
-        assert done2["confirmation_stage"] == 2
+        session_row = db_session.query(models.ChatSession).filter_by(id=done1["session_id"]).first()
+        assert session_row.confirmation_stage == 2
         assert db_session.query(models.Order).filter_by(user_id=user.id).count() == 0
 
         # Turn 3: Second explicit "yes, confirm" finally places the order!
         client3 = _ScriptedGroqClient([
-            {"kind": "tool", "id": "t5", "name": "place_order", "args": {"confirmation_id": done1["pending_confirmation_id"]}},
+            {"kind": "tool", "id": "t5", "name": "place_order", "args": {"confirmation_id": confirmation_id}},
             {"kind": "text", "text": "Order placed successfully!"},
         ])
         events3 = [
@@ -120,5 +123,6 @@ async def test_agent_confirmation_gate_blocks_premature_and_enforces_2step_high_
             )
         ]
         done3 = [e["data"] for e in events3 if e["event"] == "done"][0]
-        assert done3["confirmation_stage"] == 0
+        session_row = db_session.query(models.ChatSession).filter_by(id=done1["session_id"]).first()
+        assert session_row.confirmation_stage == 0
         assert db_session.query(models.Order).filter_by(user_id=user.id).count() == 1

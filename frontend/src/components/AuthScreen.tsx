@@ -22,7 +22,7 @@ export const AuthScreen: React.FC<Props> = ({ onAuthenticated }) => {
   const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState('');
   const [diet, setDiet] = useState<DietType>('veg');
-  const [allergens, setAllergens] = useState<string[]>(['peanut']);
+  const [allergens, setAllergens] = useState<string[]>([]);
   const [city, setCity] = useState('Bengaluru');
   const [address, setAddress] = useState('');
   const [budget, setBudget] = useState('500');
@@ -95,8 +95,8 @@ export const AuthScreen: React.FC<Props> = ({ onAuthenticated }) => {
         <div style={{ margin: '48px 0' }}>
           <h1>Order food from any AI assistant, over MCP.</h1>
           <p>
-            A commerce backend, remote Streamable HTTP MCP server, and streaming AI concierge
-            with deterministic dietary, allergen, budget, and confirmation guardrails enforced in code.
+            A demo commerce backend, remote Streamable HTTP MCP server, and streaming AI concierge
+            with dietary, declared-allergen, budget, and confirmation checks enforced in code.
           </p>
           <div className="hero-points">
             <div className="hero-point">
@@ -229,7 +229,7 @@ export const AuthScreen: React.FC<Props> = ({ onAuthenticated }) => {
                 </div>
 
                 <div className="field">
-                  <label>Allergens to strictly avoid</label>
+                  <label>Allergens to avoid (optional)</label>
                   <div className="chip-group">
                     {ALLERGENS.map((a) => (
                       <button

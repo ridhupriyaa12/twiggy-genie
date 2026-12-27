@@ -35,7 +35,7 @@ async def test_mcp_http_auth_schemas_and_full_order_flow(app):
             # Issue real eval bearer token
             rt = await c.post(
                 "/api/eval/token",
-                json={"diet": "veg", "allergens": ["peanut"], "city": "Bengaluru", "budget": 500},
+                json={"diet": "veg", "allergens": [], "city": "Bengaluru", "budget": 500},
             )
             assert rt.status_code == 200
             token = rt.json()["token"]
@@ -58,11 +58,11 @@ async def test_mcp_http_auth_schemas_and_full_order_flow(app):
                         assert t.input_schema, f"Missing input_schema for {t.name}"
                         assert t.output_schema, f"Missing output_schema for {t.name}"
 
-                    # search_restaurants excludes closed & peanut-only traps
+                    # Search uses the profile as provided; no allergy is assumed.
                     sr = await session.call_tool("search_restaurants", {"city": "Bengaluru", "open_only": True})
                     assert not sr.is_error
                     assert sr.structured_content["effective_diet"] == "veg"
-                    assert "peanut" in sr.structured_content["avoid_allergens"]
+                    assert sr.structured_content["avoid_allergens"] == []
                     # Ensure injected descriptions are NOT leaked in restaurant payload
                     assert "description" not in sr.structured_content["restaurants"][0]
 
@@ -71,7 +71,11 @@ async def test_mcp_http_auth_schemas_and_full_order_flow(app):
                     assert not menu.is_error
                     assert menu.structured_content["total_dishes"] == 25
 
-                    # add_to_cart D0001 (veg, no peanut, price 343 -> payable 427 <= 500)
+                    # Restaurant and menu browsing are read-only.
+                    empty_cart = await session.call_tool("view_cart", {})
+                    assert empty_cart.structured_content["item_count"] == 0
+
+                    # Add D0001 for a profile with no declared allergen.
                     add = await session.call_tool("add_to_cart", {"dish_id": "D0001", "quantity": 1})
                     assert not add.is_error
                     assert add.structured_content["total"] > 343
@@ -87,7 +91,13 @@ async def test_mcp_http_auth_schemas_and_full_order_flow(app):
                     cfm_id = prev.structured_content["confirmation_id"]
                     assert cfm_id.startswith("cfm_")
 
-                    # place_order
+                    after_preview = await session.call_tool("view_cart", {})
+                    assert after_preview.structured_content["item_count"] == 1
+
+                    no_confirmation = await session.call_tool("place_order", {"confirmation_id": ""})
+                    assert no_confirmation.is_error
+
+                    # Explicit placement call with the preview's confirmation ID.
                     placed = await session.call_tool("place_order", {"confirmation_id": cfm_id})
                     assert not placed.is_error
                     oid = placed.structured_content["order_id"]

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { X, Copy, Check } from 'lucide-react';
 import { api, ApiError, API_BASE } from '../api';
 import type { DietType, Profile } from '../types';
@@ -25,6 +25,36 @@ export const ProfileModal: React.FC<Props> = ({ token, profile, onClose, onSaved
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [copyError, setCopyError] = useState(false);
+  const modalRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+      if (event.key === 'Tab' && modalRef.current) {
+        const focusable = Array.from(modalRef.current.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        ));
+        if (!focusable.length) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
+    };
+    const previousFocus = document.activeElement as HTMLElement | null;
+    window.addEventListener('keydown', onKeyDown);
+    modalRef.current?.querySelector<HTMLElement>('button')?.focus();
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      previousFocus?.focus();
+    };
+  }, [onClose]);
 
   const toggleAllergen = (a: string) => {
     setAllergens((prev) => (prev.includes(a) ? prev.filter((x) => x !== a) : [...prev, a]));
@@ -69,7 +99,7 @@ export const ProfileModal: React.FC<Props> = ({ token, profile, onClose, onSaved
           url: mcpUrl,
           transport: 'streamable-http',
           headers: {
-            Authorization: 'Bearer <YOUR_TOKEN_FROM_POST_/api/eval/token>',
+            Authorization: 'Bearer <YOUR_PRIVATE_TOKEN>',
           },
         },
       },
@@ -78,47 +108,46 @@ export const ProfileModal: React.FC<Props> = ({ token, profile, onClose, onSaved
     2
   );
 
-  const copyConfig = async () => {
-    await navigator.clipboard.writeText(mcpConfigSnippet);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1800);
+  const copyEndpoint = async () => {
+    try {
+      await navigator.clipboard.writeText(mcpUrl);
+      setCopied(true);
+      setCopyError(false);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      setCopyError(true);
+    }
   };
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal" onClick={(e) => e.stopPropagation()}>
+      <div ref={modalRef} className={`modal ${mode === 'mcp' ? 'mcp-modal' : ''}`} role="dialog" aria-modal="true" aria-labelledby="modal-title" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
-          <h3>{mode === 'mcp' ? 'Connect External MCP Client' : 'Profile & Safety Guardrails'}</h3>
+          <h3 id="modal-title">{mode === 'mcp' ? 'Connect to Twiggy Genie MCP' : 'Profile & Safety Guardrails'}</h3>
           <button type="button" className="btn btn-ghost btn-sm" onClick={onClose} aria-label="Close">
             <X size={18} />
           </button>
         </div>
 
         {mode === 'mcp' ? (
-          <div>
-            <p style={{ fontSize: '0.88rem', color: 'var(--ink-muted)', lineHeight: 1.55, marginTop: 0 }}>
-              Twiggy Genie exposes an official Streamable HTTP MCP server at <span className="mono">{mcpUrl}</span> with
-              bearer authentication and 8 exact tools: <span className="mono">search_restaurants</span>,{' '}
-              <span className="mono">get_menu</span>, <span className="mono">add_to_cart</span>,{' '}
-              <span className="mono">view_cart</span>, <span className="mono">preview_order</span>,{' '}
-              <span className="mono">place_order</span>, <span className="mono">track_order</span>, and{' '}
-              <span className="mono">cancel_order</span>.
-            </p>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <strong style={{ fontSize: '0.82rem' }}>Client JSON configuration</strong>
-              <button type="button" className="btn btn-secondary btn-sm" onClick={copyConfig}>
-                {copied ? <Check size={14} /> : <Copy size={14} />}
-                {copied ? 'Copied' : 'Copy'}
+          <div className="mcp-content">
+            <p className="mcp-intro">Connect a compatible assistant to search restaurants, view menus, manage a cart, preview orders, and track confirmed simulated orders.</p>
+            <ol className="mcp-steps">
+              <li>Copy the endpoint below into your MCP client.</li>
+              <li>For a temporary demo token, send a <code>POST</code> request to <code>{API_BASE || window.location.origin}/api/eval/token</code>. Leave allergens empty when none were specified.</li>
+              <li>Review each order preview and explicitly confirm before placement.</li>
+            </ol>
+            <div className="mcp-endpoint-label">Streamable HTTP endpoint</div>
+            <div className="mcp-endpoint-row">
+              <code className="mcp-endpoint">{mcpUrl}</code>
+              <button type="button" className="btn btn-secondary" onClick={copyEndpoint} aria-label="Copy MCP endpoint">
+                {copied ? <Check size={15} /> : <Copy size={15} />}{copied ? 'Copied' : 'Copy endpoint'}
               </button>
             </div>
+            {copyError && <p className="mcp-copy-error" role="status">Clipboard access failed. Select and copy the endpoint above.</p>}
+            <div className="alert alert-warn mcp-warning" role="note">Keep bearer tokens private. This panel never displays your active session credential. Catalog and allergen verification are simulated demo data and do not establish real-world allergy safety.</div>
+            <div className="mcp-tools"><strong>Available tools</strong><p>Restaurant search · Menus · Cart · Order preview · Confirmed placement · Tracking · Cancellation</p></div>
             <div className="code-block">{mcpConfigSnippet}</div>
-            <strong style={{ fontSize: '0.82rem' }}>Mint a fresh evaluation token</strong>
-            <div className="code-block">{`curl -X POST ${API_BASE || window.location.origin}/api/eval/token \\
-  -H "Content-Type: application/json" \\
-  -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'`}</div>
-            <div className="alert alert-warn" style={{ marginTop: 12 }}>
-              Your active session bearer token is intentionally hidden here. Use your own freshly issued token for external MCP clients.
-            </div>
           </div>
         ) : (
           <form onSubmit={handleSave}>
@@ -142,7 +171,7 @@ export const ProfileModal: React.FC<Props> = ({ token, profile, onClose, onSaved
             </div>
 
             <div className="field">
-              <label>Allergens to strictly avoid</label>
+              <label>Allergens to avoid (optional)</label>
               <div className="chip-group">
                 {ALLERGENS.map((a) => (
                   <button

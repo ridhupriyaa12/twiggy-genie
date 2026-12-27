@@ -1,10 +1,22 @@
 """Tests for dataset seeding idempotency, search filters, ETA calculation, closed restaurants, and cart edits."""
 
+from datetime import datetime, timedelta, timezone
+
 import httpx
 import pytest
 
 from app import models, seed
-from app.guardrails import compute_distance_and_eta
+from app.guardrails import compute_distance_and_eta, compute_order_status
+
+
+def test_order_progression_uses_four_persistable_timestamp_stages():
+    placed = datetime.now(timezone.utc) - timedelta(seconds=25)
+    status = compute_order_status(placed, False, stage_seconds=10)
+    assert status["status"] == "OUT_FOR_DELIVERY"
+    assert status["stage_index"] == 2
+    assert [row["stage"] for row in status["timeline"]] == [
+        "PLACED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"
+    ]
 
 
 def test_seed_is_idempotent_and_preserves_official_ids(db_session):
@@ -87,3 +99,34 @@ async def test_closed_restaurant_rejected_and_cart_editing(app, db_session):
         # Restore
         r001.is_open = True
         db_session.commit()
+
+
+@pytest.mark.asyncio
+async def test_account_order_status_matches_tracking_and_preview_keeps_cart(app, db_session):
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://testserver") as c:
+        token = (await c.post("/api/eval/token", json={"diet": "nonveg", "allergens": []})).json()["token"]
+        headers = {"Authorization": f"Bearer {token}"}
+        assert (await c.post("/api/cart/items", headers=headers, json={"dish_id": "D0001"})).status_code == 200
+
+        before = (await c.get("/api/cart", headers=headers)).json()
+        preview = await c.post("/api/orders/preview", headers=headers, json={})
+        assert preview.status_code == 200
+        after = (await c.get("/api/cart", headers=headers)).json()
+        assert after["items"] == before["items"]
+
+        placed = await c.post("/api/orders", headers=headers, json={"confirmation_id": preview.json()["confirmation_id"]})
+        assert placed.status_code == 200
+        order_id = placed.json()["order_id"]
+        account_order = (await c.get("/api/orders", headers=headers)).json()["orders"][0]
+        tracked_order = (await c.get(f"/api/orders/{order_id}", headers=headers)).json()
+        assert account_order["status"] == tracked_order["status"]
+        assert account_order["timeline"] == tracked_order["timeline"]
+
+        order = db_session.query(models.Order).filter_by(id=order_id).first()
+        from app.config import get_settings
+        order.placed_at = datetime.now(timezone.utc) - timedelta(
+            seconds=get_settings().order_stage_seconds * 4
+        )
+        db_session.commit()
+        progressed = (await c.get("/api/orders", headers=headers)).json()["orders"][0]
+        assert progressed["status"] == "DELIVERED"

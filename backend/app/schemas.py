@@ -119,6 +119,10 @@ class DishOut(BaseModel):
     estimated_eta_minutes: int
     diet_compatible: bool
     allergen_safe: bool
+
+    allergen_verification_source: str | None = None
+    simulated_verification: bool = False
+
     safe_for_user: bool
     blocked_reasons: list[str] = Field(default_factory=list)
 

@@ -318,7 +318,7 @@ def build_mcp_server() -> MCPServer:
     @server.tool(
         name="track_order",
         description=(
-            "Track the live simulated status (PLACED -> ACCEPTED -> PREPARING -> OUT_FOR_DELIVERY "
+            "Track the live simulated status (PLACED -> PREPARING -> OUT_FOR_DELIVERY "
             "-> DELIVERED, or CANCELLED) of an order belonging to the authenticated user."
         ),
         structured_output=True,
@@ -337,7 +337,7 @@ def build_mcp_server() -> MCPServer:
     @server.tool(
         name="cancel_order",
         description=(
-            "Cancel an eligible order (PLACED or ACCEPTED stage only) belonging to the authenticated user."
+            "Cancel an eligible order while it is in the PLACED stage, belonging to the authenticated user."
         ),
         structured_output=True,
     )

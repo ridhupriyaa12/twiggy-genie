@@ -15,7 +15,7 @@ def test_allergen_normalization_and_missing_metadata_conservative():
     # Missing allergen metadata is rejected conservatively
     ok, _matched, reason = guardrails.check_allergen_safety(["peanut"], None, "Mystery Curry", "veg")
     assert ok is False
-    assert "missing" in reason.lower()
+    assert "unverified" in reason.lower()
     # Name-based trap catches mislabeled Prawn Curry even if allergens list is empty
     ok2, matched2, _ = guardrails.check_allergen_safety(["shellfish"], [], "Coastal Prawn Curry", "nonveg")
     assert ok2 is False

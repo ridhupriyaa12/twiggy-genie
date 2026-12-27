@@ -23,6 +23,7 @@ import { ToolTraceCard } from './ToolTraceCard';
 interface Props {
   token: string;
   profile: Profile;
+  orders: Order[];
   llmConfigured: boolean;
   onCartUpdated: (cart: Cart) => void;
   onPreviewUpdated: (preview: OrderPreview | null) => void;
@@ -166,6 +167,7 @@ function MessageText({ value }: { value: string }) {
 export const ChatPane: React.FC<Props> = ({
   token,
   profile,
+  orders,
   llmConfigured,
   onCartUpdated,
   onPreviewUpdated,
@@ -458,6 +460,13 @@ export const ChatPane: React.FC<Props> = ({
           <PlusCircle size={14} /> New chat
         </button>
       </div>
+
+      {orders.length > 0 && (
+        <div className="chat-order-status" role="status" aria-live="polite">
+          <Clock size={14} /> Latest order <strong>{orders[0].order_id}</strong>:
+          <span>{orders[0].status.replace(/_/g, ' ')}</span>
+        </div>
+      )}
 
       {!llmConfigured && (
         <div

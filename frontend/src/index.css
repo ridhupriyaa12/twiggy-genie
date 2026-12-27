@@ -872,6 +872,32 @@ button {
   margin: 8px 0 12px;
 }
 
+.mcp-modal {
+  max-width: 640px;
+  padding: clamp(18px, 4vw, 30px);
+}
+
+.mcp-content { color: var(--ink); }
+.mcp-intro { margin: 0 0 14px; color: var(--ink-muted); line-height: 1.6; }
+.mcp-steps { padding-left: 22px; margin: 0 0 20px; color: var(--ink-muted); line-height: 1.65; }
+.mcp-endpoint-label { margin-bottom: 7px; font-size: .8rem; font-weight: 700; color: var(--ink-muted); }
+.mcp-endpoint-row { display: flex; align-items: stretch; gap: 8px; }
+.mcp-endpoint { flex: 1; min-width: 0; display: flex; align-items: center; overflow-wrap: anywhere; padding: 11px 12px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--bg); font-size: .84rem; }
+.mcp-copy-error { color: var(--nonveg); font-size: .82rem; }
+.mcp-warning { margin-top: 14px; }
+.mcp-tools { margin: 16px 0 8px; font-size: .82rem; }
+.mcp-tools p { margin: 5px 0 0; color: var(--ink-muted); line-height: 1.5; }
+.mcp-modal .code-block { white-space: pre-wrap; overflow-wrap: anywhere; }
+.chat-order-status { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; padding: 8px 14px; border-bottom: 1px solid var(--border); color: var(--ink-muted); font-size: .8rem; }
+.demo-notice { padding: 10px 13px; margin-bottom: 14px; border: 1px solid #f3d69c; border-radius: 10px; background: var(--egg-soft); color: #704500; font-size: .82rem; line-height: 1.5; }
+.chat-order-status strong { font-family: var(--font-mono); color: var(--ink); }
+.chat-order-status span { color: var(--veg); font-weight: 700; }
+
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 3px solid rgba(226, 75, 36, .55);
+  outline-offset: 2px;
+}
+
 @media (max-width: 1024px) {
   .auth-shell {
     grid-template-columns: 1fr;
@@ -903,6 +929,8 @@ button {
   .timeline {
     grid-template-columns: repeat(2, 1fr);
   }
+  .mcp-endpoint-row { flex-direction: column; }
+  .mcp-endpoint-row .btn { width: 100%; }
 }
 
 .tag-eggetarian { background: var(--egg-soft); color: var(--egg); }

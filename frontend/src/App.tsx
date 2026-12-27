@@ -53,6 +53,14 @@ export default function App() {
     }
   }, []);
 
+  useEffect(() => {
+    if (!token) return;
+    const timer = window.setInterval(() => {
+      api.listOrders(token).then((res) => setOrders(res.orders)).catch(() => {});
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [token]);
+
   const handleAuthenticated = (res: AuthResponse) => {
     localStorage.setItem(TOKEN_KEY, res.token);
     setToken(res.token);
@@ -160,11 +168,15 @@ export default function App() {
       </header>
 
       <main className="workspace">
+        <div className="demo-notice" role="note">
+          Demo experience: catalog, order placement, and delivery progress are simulated. Allergen details are demo data and cannot establish allergy safety; confirm ingredients and cross-contact with the restaurant.
+        </div>
         {tab === 'chat' && (
           <div className="chat-layout">
             <ChatPane
               token={token}
               profile={profile}
+              orders={orders}
               llmConfigured={llmConfigured}
               onCartUpdated={setCart}
               onPreviewUpdated={setPreview}

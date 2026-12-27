@@ -3,7 +3,7 @@ import { RefreshCw, XCircle, PackageCheck, Clock, ShieldCheck } from 'lucide-rea
 import { api, ApiError, getApiUrl } from '../api';
 import type { Order } from '../types';
 
-const STAGES = ['PLACED', 'ACCEPTED', 'PREPARING', 'OUT_FOR_DELIVERY', 'DELIVERED'];
+const STAGES = ['PLACED', 'PREPARING', 'OUT_FOR_DELIVERY', 'DELIVERED'];
 
 interface Props {
   token: string;
@@ -71,7 +71,7 @@ export const OrdersPanel: React.FC<Props> = ({ token, orders, onOrdersUpdate }) 
         <div>
           <h2 style={{ margin: 0, fontSize: '1.25rem' }}>Orders &amp; Live Tracking</h2>
           <div style={{ fontSize: '0.82rem', color: 'var(--ink-muted)' }}>
-            Timestamp-backed simulator persists status across restarts. Cancellation allowed in PLACED or ACCEPTED stages.
+            Timestamp-backed demo simulator persists progress across restarts. Cancellation is allowed while PLACED.
           </div>
         </div>
         <button type="button" className="btn btn-secondary btn-sm" onClick={refresh}>

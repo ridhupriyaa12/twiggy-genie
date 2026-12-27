@@ -878,15 +878,9 @@ async def run_agent_turn_stream(
                                 fn_name == "preview_order"
                                 and session.active_budget_override is not None
                             ):
-                                if fn_args.get("max_budget") is None:
-                                    fn_args["max_budget"] = (
-                                        session.active_budget_override
-                                    )
-                                else:
-                                    fn_args["max_budget"] = min(
-                                        int(fn_args["max_budget"]),
-                                        session.active_budget_override,
-                                    )
+                                fn_args["max_budget"] = (
+                                    session.active_budget_override
+                                )
 
                             mcp_result = await mcp_session.call_tool(
                                 fn_name, fn_args
